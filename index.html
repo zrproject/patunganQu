@@ -54,6 +54,23 @@
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#5a3d2b">
     <link rel="apple-touch-icon" href="icon-192.png">
+<style>
+    button{min-height:44px;transition:transform .1s,filter .15s} button:active{transform:scale(.97)}
+    button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #d97706;outline-offset:2px}
+    input:not([type=checkbox]),select{min-height:44px;border-radius:12px!important}
+    #panelFormInput button[type=submit]{width:100%!important;font-size:14px;min-height:48px}
+    body.sibuk button[type=submit]{opacity:.5;pointer-events:none}
+    #tabs button{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;justify-content:center}
+    #tabs i{font-size:17px}
+    .aksi{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;padding:0 12px;margin:2px;border-radius:12px;border:1px solid #d6d3d1;background:#fff;color:#44403c;font-size:12px;font-weight:700}
+    .aksi.bahaya{color:#be123c;border-color:#fecdd3;background:#fff1f2}
+    @media(max-width:639px){
+        header>div{flex-direction:row!important;padding:10px 12px!important;gap:8px!important}
+        header h1{font-size:17px!important} header p{display:none}
+        #syncStatusBadge{padding:8px!important} #syncStatusBadge span:last-child{display:none}
+        #authBtn{white-space:nowrap}
+    }
+</style>
 </head>
 <body class="bg-stone-100 text-stone-800 min-h-screen pb-12">
 
@@ -85,10 +102,10 @@
     </header>
 
     <nav id="tabs" aria-label="Menu utama">
-        <button data-tab="ringkasan" onclick="showTab('ringkasan')">Ringkasan</button>
-        <button data-tab="belanja" onclick="showTab('belanja')">Belanja</button>
-        <button data-tab="patungan" onclick="showTab('patungan')">Patungan</button>
-        <button data-tab="kelola" onclick="showTab('kelola')">Kelola</button>
+        <button data-tab="ringkasan" onclick="showTab('ringkasan')"><i class="fa-solid fa-chart-pie"></i>Ringkasan</button>
+        <button data-tab="belanja" onclick="showTab('belanja')"><i class="fa-solid fa-basket-shopping"></i>Belanja</button>
+        <button data-tab="patungan" onclick="showTab('patungan')"><i class="fa-solid fa-users"></i>Patungan</button>
+        <button data-tab="kelola" onclick="showTab('kelola')"><i class="fa-solid fa-gear"></i>Kelola</button>
     </nav>
     <div id="toast" role="status" hidden></div>
 
@@ -1125,7 +1142,7 @@
 
                 // Tombol Hapus hanya tampil saat Authenticated
                 const deleteBtnHtml = window.appState.isAuthenticated 
-                    ? `<button onclick="window.dbHapusPatungan('${item.id}')" class="text-stone-400 hover:text-rose-600 p-1 title="Hapus"><i class="fa-solid fa-trash-can"></i></button>`
+                    ? `<button onclick="window.dbHapusPatungan('${item.id}')" aria-label="Hapus" class="aksi bahaya"Hapus"><i class="fa-solid fa-trash-can"></i></button>`
                     : `<span class="text-stone-300 text-[10px] italic"><i class="fa-solid fa-lock text-[9px]"></i></span>`;
 
                 tr.innerHTML = `
@@ -1133,7 +1150,7 @@
                     <td class="p-2.5 text-stone-600">${formatBulanYear(item.bulan)}</td>
                     <td class="p-2.5 font-extrabold text-emerald-700">${formatRupiah(item.nominal)}</td>
                     <td class="p-2.5 text-center">${badgeStatus}</td>
-                    <td class="p-2.5 text-center col-aksi">${window.appState.isAuthenticated ? `<button onclick="ubahData('patungan','${item.id}')" class="text-xs font-bold underline p-2">Ubah</button>` : ''}${deleteBtnHtml}</td>
+                    <td class="p-2.5 text-center col-aksi">${window.appState.isAuthenticated ? `<button onclick="ubahData('patungan','${item.id}')" class="aksi">Ubah</button>` : ''}${deleteBtnHtml}</td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -1163,14 +1180,14 @@
 
                 // Tombol Hapus hanya tampil saat Authenticated
                 const deleteBtnHtml = window.appState.isAuthenticated 
-                    ? `<button onclick="window.dbHapusPengeluaran('${item.id}')" class="text-stone-400 hover:text-rose-600 p-1" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>`
+                    ? `<button onclick="window.dbHapusPengeluaran('${item.id}')" aria-label="Hapus" class="aksi bahaya" title="Hapus"><i class="fa-solid fa-trash-can"></i></button>`
                     : `<span class="text-stone-300 text-[10px] italic"><i class="fa-solid fa-lock text-[9px]"></i></span>`;
 
                 tr.innerHTML = `
                     <td class="p-2.5 font-medium text-stone-700 whitespace-nowrap">${item.tanggal}<br><span class="text-[10px] text-stone-400 font-normal">${item.keterangan || ''}</span></td>
                     <td class="p-2.5">${rincianHtml}</td>
                     <td class="p-2.5 font-extrabold text-rose-700 whitespace-nowrap">${formatRupiah(item.totalPengeluaran)}</td>
-                    <td class="p-2.5 text-center col-aksi">${item.punyaNota ? `<button onclick="lihatNota('${item.id}')" class="text-xs font-bold underline p-2">Nota</button>` : ''}${window.appState.isAuthenticated ? `<button onclick="ubahData('pengeluaran','${item.id}')" class="text-xs font-bold underline p-2">Ubah</button>` : ''}${deleteBtnHtml}</td>
+                    <td class="p-2.5 text-center col-aksi">${item.punyaNota ? `<button onclick="lihatNota('${item.id}')" class="aksi">Nota</button>` : ''}${window.appState.isAuthenticated ? `<button onclick="ubahData('pengeluaran','${item.id}')" class="aksi">Ubah</button>` : ''}${deleteBtnHtml}</td>
                 `;
                 tbody.appendChild(tr);
             });

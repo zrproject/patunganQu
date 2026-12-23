@@ -1,4 +1,5 @@
 import { getApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, writeBatch, getDoc, query, orderBy, limit }
     from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
@@ -6,17 +7,24 @@ const db = getFirestore(getApp()), S = window.appState, $ = id => document.getEl
 const bersih = v => String(v ?? '').replace(/[<>"'`\\]/g, '’');
 const rp = n => 'Rp ' + Math.round(n || 0).toLocaleString('id-ID');
 const ref = (k, id) => id ? doc(db, k, id) : doc(collection(db, k));
-const BTN = 'px-3 py-2 rounded-lg border border-stone-300 text-xs font-bold';
+const BTN = 'aksi';
 const INP = 'w-full border border-stone-300 rounded-lg p-2';
 let anggota = [];
 
 // Semua perubahan lewat sini: data + riwayat ditulis sekaligus (tidak menunggu server agar jalan offline)
-function simpan(ops, ringkas) {
+async function simpan(ops, ringkas) {
     if (!S.isAuthenticated) return window.openPasswordModal();
     const b = writeBatch(db);
     ops.forEach(([jenis, r, data]) => jenis === 'hapus' ? b.delete(r) : jenis === 'ubah' ? b.update(r, data) : b.set(r, data));
     b.set(ref('riwayat'), { waktu: new Date().toISOString(), ringkas });
-    b.commit().catch(e => alert('Gagal menyimpan: ' + e.message));
+    const gagal = e => alert(e.code === 'permission-denied'
+        ? 'Ditolak database. Buka Kelola > Salin aturan Firestore, tempel di Firebase Console > Firestore > Rules, lalu Publish.'
+        : 'Gagal menyimpan: ' + e.message);
+    const kirim = b.commit();
+    if (!navigator.onLine) return void kirim.catch(gagal);
+    document.body.classList.add('sibuk');
+    try { await kirim; } catch (e) { gagal(e); throw e; }
+    finally { document.body.classList.remove('sibuk'); }
 }
 const cari = (k, id) => S[k].find(x => x.id === id);
 const info = (k, x) => k === 'patungan' ? `patungan ${x.nama} ${x.bulan} ${rp(x.nominal)}` : `belanja ${x.tanggal} ${x.keterangan} ${rp(x.totalPengeluaran)}`;
@@ -32,12 +40,12 @@ async function kompres(file) {
 }
 const fotoOps = async (file, id) => file ? [['set', ref('nota', id), { foto: await kompres(file) }]] : [];
 
-window.dbSimpanPatungan = async d => simpan([['set', ref('patungan'), d]], 'Tambah ' + info('patungan', d));
+window.dbSimpanPatungan = d => simpan([['set', ref('patungan'), d]], 'Tambah ' + info('patungan', d));
 window.dbSimpanPengeluaran = async d => {
     const r = ref('pengeluaran'), input = $('fotoNota');
     let foto = [];
     try { foto = await fotoOps(input.files[0], r.id); } catch (e) { alert('Foto dilewati: ' + e.message); }
-    simpan([['set', r, { ...d, punyaNota: foto.length > 0 }], ...foto], 'Tambah ' + info('pengeluaran', d));
+    await simpan([['set', r, { ...d, punyaNota: foto.length > 0 }], ...foto], 'Tambah ' + info('pengeluaran', d));
     input.value = '';
 };
 window.dbTogglePatunganStatus = async (id, st) => {
@@ -77,7 +85,7 @@ window.ubahData = (k, id) => {
             try { foto = await fotoOps(f.get('foto').size ? f.get('foto') : null, id); } catch (err) { return alert(err.message); }
             if (foto.length) data.punyaNota = true;
         }
-        simpan([['ubah', ref(k, id), data], ...foto], `Ubah ${info(k, x)} menjadi ${info(k, { ...x, ...data })}`);
+        await simpan([['ubah', ref(k, id), data], ...foto], `Ubah ${info(k, x)} menjadi ${info(k, { ...x, ...data })}`);
         dlg.close();
     };
     dlg.showModal();
@@ -150,3 +158,24 @@ onSnapshot(query(collection(db, 'riwayat'), orderBy('waktu', 'desc'), limit(30))
     $('daftarRiwayat').innerHTML = s.docs.map(d => `<li>${new Date(d.data().waktu).toLocaleString('id-ID')}: ${bersih(d.data().ringkas)}</li>`).join('') || '<li>Belum ada.</li>';
 });
 window.renderAll();
+
+// Aturan Firestore otomatis terisi UID akun yang sedang login
+$('panelFormInput').insertAdjacentHTML('afterbegin', `<div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-sm"><b>Aturan database</b>
+  <p class="break-all my-1">UID Anda: <span id="uidSaya">-</span></p><button type="button" id="salinRules" class="aksi">Salin aturan Firestore</button></div>`);
+let uid = '';
+onAuthStateChanged(getAuth(getApp()), u => { uid = u?.uid || ''; $('uidSaya').textContent = uid || '-'; });
+$('salinRules').onclick = async () => {
+    const tulis = ['patungan', 'pengeluaran', 'presets', 'anggota', 'nota']
+        .map(n => `    match /${n}/{id} { allow read: if true; allow write: if admin(); }`).join('\n');
+    const rules = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function admin() { return request.auth != null && request.auth.uid == '${uid}'; }
+${tulis}
+    match /riwayat/{id} { allow read: if true; allow create: if admin(); }
+  }
+}
+`;
+    try { await navigator.clipboard.writeText(rules); window.toast('Aturan disalin'); }
+    catch { prompt('Salin aturan ini:', rules); }
+};
