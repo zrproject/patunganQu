@@ -37,7 +37,23 @@
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
         body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        #tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;background:#fff;border-top:1px solid #e7e5e4;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+        #tabs button{flex:1;padding:10px 4px;border-radius:12px;font-size:12px;font-weight:700;color:#78716c}
+        #tabs button.on{background:#5a3d2b;color:#fff}
+        [hidden]{display:none!important}
+        body{padding-bottom:90px}
+        #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:60;background:#1c1917;color:#fff;padding:10px 16px;border-radius:12px;font-size:13px}
+        @media(min-width:768px){#tabs{position:static;max-width:36rem;margin:16px auto 0;border:1px solid #e7e5e4;border-radius:16px;padding:6px}body{padding-bottom:32px}}
+        @media(max-width:639px){
+            input,select{font-size:16px!important}
+            table thead{display:none} table,tbody,tr,td{display:block;width:100%}
+            tbody tr{border:1px solid #e7e5e4;border-radius:12px;margin-bottom:8px;padding:4px}
+            td.col-aksi,td.text-center{text-align:right}
+        }
     </style>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#5a3d2b">
+    <link rel="apple-touch-icon" href="icon-192.png">
 </head>
 <body class="bg-stone-100 text-stone-800 min-h-screen pb-12">
 
@@ -49,7 +65,7 @@
                     <i class="fa-solid fa-mug-hot text-2xl"></i>
                 </div>
                 <div>
-                    <h1 class="text-xl font-bold tracking-tight text-amber-100">KopiKas</h1>
+                    <h1 class="text-xl font-bold tracking-tight text-amber-100">PatunganQu</h1>
                     <p class="text-xs text-amber-200/80">Dashboard Laporan & Manajemen Bahan Kopi</p>
                 </div>
             </div>
@@ -67,6 +83,14 @@
             </div>
         </div>
     </header>
+
+    <nav id="tabs" aria-label="Menu utama">
+        <button data-tab="ringkasan" onclick="showTab('ringkasan')">Ringkasan</button>
+        <button data-tab="belanja" onclick="showTab('belanja')">Belanja</button>
+        <button data-tab="patungan" onclick="showTab('patungan')">Patungan</button>
+        <button data-tab="kelola" onclick="showTab('kelola')">Kelola</button>
+    </nav>
+    <div id="toast" role="status" hidden></div>
 
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 space-y-8">
 
@@ -161,6 +185,12 @@
                 </div>
                 <div id="saldoIndicator" class="w-full h-1 bg-amber-500 rounded-full mt-3"></div>
             </div>
+        </div>
+
+        <div id="extra" class="bg-white p-4 rounded-2xl border border-stone-200 space-y-3 text-sm">
+            <p>Saldo kas berjalan: <b id="saldoTotal"></b></p>
+            <p id="belumBayar" class="text-stone-600"></p>
+            <button onclick="bagikanWA()" class="w-full sm:w-auto bg-emerald-700 text-white font-bold px-4 py-3 rounded-xl">Bagikan laporan ke WhatsApp</button>
         </div>
 
         <!-- Section Grafik & Visual Laporan -->
@@ -283,6 +313,16 @@
 
             <!-- Form Content (Collapsible Container) -->
             <div id="panelFormInput" class="hidden mt-6 space-y-6">
+                <button type="button" onclick="pasangAplikasi()" class="w-full sm:w-auto bg-emerald-700 text-white font-bold px-4 py-3 rounded-xl text-sm">Pasang aplikasi di HP</button>
+                <div class="bg-white p-5 rounded-2xl border border-stone-200 space-y-3 text-sm">
+                    <h3 class="font-bold text-base">Backup dan restore data</h3>
+                    <button type="button" onclick="backupData()" class="w-full sm:w-auto bg-amber-800 text-white font-bold px-4 py-3 rounded-xl">Unduh backup</button>
+                    <label class="block">Pulihkan dari file backup (.json)
+                        <input type="file" id="fileRestore" accept=".json,application/json" class="block w-full mt-1">
+                    </label>
+                    <label class="flex gap-2 items-start"><input type="checkbox" id="restoreGanti"> Hapus juga data yang tidak ada di file</label>
+                    <button type="button" onclick="restoreData()" class="w-full sm:w-auto border border-stone-400 font-bold px-4 py-3 rounded-xl">Pulihkan data</button>
+                </div>
                 
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     
@@ -403,12 +443,14 @@
                     <i class="fa-solid fa-shield-halved"></i>
                 </div>
                 <h3 class="text-lg font-bold text-stone-800">Verifikasi Otentikasi</h3>
-                <p class="text-xs text-stone-500 mt-1">Masukkan password khusus untuk membuka panel form input dan fitur hapus data.</p>
+                <p class="text-xs text-stone-500 mt-1">Masukkan email dan password admin untuk membuka panel form input dan fitur hapus data.</p>
             </div>
             <form onsubmit="verifyPassword(event)" class="space-y-4">
                 <div>
-                    <label class="block text-xs font-bold text-stone-600 mb-1">Password Khusus</label>
-                    <input type="password" id="inputAuthPassword" placeholder="Masukkan password..." required class="w-full border border-stone-300 rounded-xl p-3 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none bg-stone-50">
+                    <label class="block text-xs font-bold text-stone-600 mb-1">Email Admin</label>
+                    <input type="email" id="inputAuthEmail" autocomplete="username" required class="w-full border border-stone-300 rounded-xl p-3 text-sm mb-3 bg-stone-50">
+                    <label class="block text-xs font-bold text-stone-600 mb-1">Password</label>
+                    <input type="password" id="inputAuthPassword" autocomplete="current-password" placeholder="Password akun Firebase" required class="w-full border border-stone-300 rounded-xl p-3 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none bg-stone-50">
                     <p id="authErrorMsg" class="text-xs font-semibold text-rose-600 mt-1 hidden"><i class="fa-solid fa-triangle-exclamation"></i> Password salah, silakan coba lagi.</p>
                 </div>
                 <div class="flex gap-2">
@@ -427,14 +469,21 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { 
-            getFirestore, 
+            initializeFirestore,
+            persistentLocalCache,
+            persistentMultipleTabManager,
             collection, 
             onSnapshot, 
             addDoc, 
             deleteDoc, 
             updateDoc, 
-            doc 
+            doc,
+            getDocsFromServer,
+            writeBatch
         } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserSessionPersistence }
+            from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
         // Firebase Configuration (patunganqu)
         const firebaseConfig = {
@@ -447,6 +496,12 @@
             measurementId: "G-HP0NZGVPQE"
         };
 
+        // Bersihkan karakter berbahaya dari data (cegah XSS)
+        const MAP = {'<':'‹','>':'›','"':'”',"'":'’','`':'’','\\':'/'};
+        const clean = v => typeof v === 'string' ? v.replace(/[<>"'`\\]/g, c => MAP[c])
+            : Array.isArray(v) ? v.map(clean)
+            : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k,x]) => [k, clean(x)])) : v;
+
         // Global App State
         window.appState = {
             patungan: [],
@@ -456,16 +511,27 @@
             db: null,
             isOnline: false,
             isAuthenticated: false,
-            masterPass: "zr@99"
         };
 
         try {
             const app = initializeApp(firebaseConfig);
-            window.appState.db = getFirestore(app);
+            window.appState.db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
             window.appState.isOnline = true;
             
             updateStatusBadge(true, "Cloud Connected (Real-time)");
             initRealtimeListeners();
+
+            const auth = getAuth(app);
+            setPersistence(auth, browserSessionPersistence);
+            window.loginPin = (email, pass) => signInWithEmailAndPassword(auth, email, pass);
+            window.logoutPin = () => signOut(auth);
+            onAuthStateChanged(auth, user => {
+                window.appState.isAuthenticated = !!user;
+                updateAuthUI();
+                const panel = document.getElementById('panelFormInput');
+                if (!user && !panel.classList.contains('hidden')) toggleFormPanel(true);
+                renderAll(); renderPresets();
+            });
         } catch (err) {
             console.warn("Koneksi Firebase gagal, berpindah ke Offline LocalStorage mode:", err);
             updateStatusBadge(false, "Offline Demo Mode");
@@ -488,20 +554,20 @@
 
             // Listen Patungan
             onSnapshot(collection(db, "patungan"), (snapshot) => {
-                window.appState.patungan = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                window.appState.patungan = snapshot.docs.map(doc => ({ id: doc.id, ...clean(doc.data()) }));
                 window.renderAll();
             });
 
             // Listen Pengeluaran
             onSnapshot(collection(db, "pengeluaran"), (snapshot) => {
-                window.appState.pengeluaran = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                window.appState.pengeluaran = snapshot.docs.map(doc => ({ id: doc.id, ...clean(doc.data()) }));
                 window.renderAll();
             });
 
             // Listen Preset Bahan
             onSnapshot(collection(db, "presets"), (snapshot) => {
                 if (!snapshot.empty) {
-                    window.appState.presetDocs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    window.appState.presetDocs = snapshot.docs.map(doc => ({ id: doc.id, ...clean(doc.data()) }));
                     const presetArr = window.appState.presetDocs.map(d => d.name);
                     if(presetArr.length > 0) window.appState.presetBahan = presetArr;
                 }
@@ -518,6 +584,61 @@
             window.renderPresets();
             window.refreshAllBahanDropdowns();
         }
+
+        // Backup & Restore
+        const KOLEKSI = ['patungan', 'pengeluaran', 'presets', 'anggota', 'nota'];
+        async function ambilSemua() {
+            const hasil = { app: 'patunganqu', versi: 1, dibuat: new Date().toISOString() };
+            for (const n of KOLEKSI) {
+                const snap = await getDocsFromServer(collection(window.appState.db, n));
+                hasil[n] = snap.docs.map(d => ({ id: d.id, data: d.data() }));
+            }
+            return hasil;
+        }
+        function unduh(isi, nama) {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([JSON.stringify(isi, null, 2)], { type: 'application/json' }));
+            a.download = `${nama}-${new Date().toLocaleDateString('en-CA')}.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        }
+        window.backupData = async function() {
+            if (!window.appState.isAuthenticated) return window.openPasswordModal();
+            try { unduh(await ambilSemua(), 'backup-patunganqu'); window.toast('Backup diunduh'); }
+            catch (e) { alert('Backup gagal: ' + e.message); }
+        };
+        window.restoreData = async function() {
+            if (!window.appState.isAuthenticated) return window.openPasswordModal();
+            const file = document.getElementById('fileRestore').files[0];
+            if (!file) return alert('Pilih file backup dulu.');
+            try {
+                const isi = JSON.parse(await file.text());
+                const tanpa = ['anggota', 'nota'].filter(n => !(n in isi));
+                tanpa.forEach(n => isi[n] = []);
+                const sah = isi.app === 'patunganqu' && KOLEKSI.every(n => Array.isArray(isi[n]) &&
+                    isi[n].every(x => typeof x.id === 'string' && x.id && !x.id.includes('/') && x.data && typeof x.data === 'object'));
+                if (!sah) return alert('File ini bukan backup PatunganQu yang valid.');
+                const ganti = document.getElementById('restoreGanti').checked;
+                const jumlah = KOLEKSI.map(n => `${n}: ${isi[n].length}`).join(', ');
+                if (!confirm(`Pulihkan ${jumlah}?` + (ganti ? '\nData yang tidak ada di file akan DIHAPUS.' : '\nData dengan ID sama akan ditimpa.'))) return;
+                const lama = await ambilSemua();
+                unduh(lama, 'cadangan-sebelum-restore');
+                const db = window.appState.db, tulis = [], hapus = [];
+                for (const n of KOLEKSI) {
+                    isi[n].forEach(x => tulis.push(b => b.set(doc(db, n, x.id), x.data)));
+                    const ada = new Set(isi[n].map(x => x.id));
+                    if (ganti && !tanpa.includes(n)) lama[n].filter(x => !ada.has(x.id)).forEach(x => hapus.push(b => b.delete(doc(db, n, x.id))));
+                }
+                const semua = [...tulis, ...hapus];
+                for (let i = 0; i < semua.length; i += 400) {
+                    const b = writeBatch(db);
+                    semua.slice(i, i + 400).forEach(f => f(b));
+                    await b.commit();
+                }
+                document.getElementById('fileRestore').value = '';
+                window.toast('Data dipulihkan');
+            } catch (e) { alert('Restore gagal: ' + e.message); }
+        };
 
         // Window DB Functions
         window.dbSimpanPatungan = async function(data) {
@@ -585,7 +706,7 @@
         window.dbTambahPreset = async function(nama) {
             if(!window.appState.presetBahan.includes(nama)) {
                 if (window.appState.isOnline) {
-                    await addDoc(collection(window.appState.db, "presets"), { name: nama });
+                    addDoc(collection(window.appState.db, "presets"), { name: nama });
                 } else {
                     window.appState.presetBahan.push(nama);
                     localStorage.setItem('kopikas_presets', JSON.stringify(window.appState.presetBahan));
@@ -627,6 +748,7 @@
         function openPasswordModal() {
             document.getElementById('authErrorMsg').classList.add('hidden');
             document.getElementById('inputAuthPassword').value = '';
+            try { document.getElementById('inputAuthEmail').value = localStorage.getItem('admin_email') || ''; } catch {}
             document.getElementById('passwordModal').classList.remove('hidden');
             setTimeout(() => document.getElementById('inputAuthPassword').focus(), 100);
         }
@@ -635,40 +757,28 @@
             document.getElementById('passwordModal').classList.add('hidden');
         }
 
-        function verifyPassword(e) {
+        async function verifyPassword(e) {
             e.preventDefault();
-            const entered = document.getElementById('inputAuthPassword').value;
-            if (entered === window.appState.masterPass) {
-                window.appState.isAuthenticated = true;
+            const err = document.getElementById('authErrorMsg');
+            err.classList.add('hidden');
+            try {
+                const email = document.getElementById('inputAuthEmail').value.trim();
+                await window.loginPin(email, document.getElementById('inputAuthPassword').value);
+                try { localStorage.setItem('admin_email', email); } catch {}
                 closePasswordModal();
-                updateAuthUI();
-                
-                // Show Panel Form Input automatically on unlock
-                const panel = document.getElementById('panelFormInput');
-                if (panel.classList.contains('hidden')) {
-                    toggleFormPanel(true);
-                }
-                
-                renderAll();
-            } else {
-                document.getElementById('authErrorMsg').classList.remove('hidden');
+                showTab('kelola');
+                if (document.getElementById('panelFormInput').classList.contains('hidden')) toggleFormPanel(true);
+                toast('Akses kelola terbuka');
+            } catch (x) {
+                err.textContent = x.code === 'auth/too-many-requests' ? 'Terlalu banyak percobaan, tunggu sebentar.'
+                    : x.code === 'auth/network-request-failed' ? 'Tidak ada koneksi internet.' : 'Email atau password salah.';
+                err.classList.remove('hidden');
             }
         }
 
         function toggleAuthSession() {
-            if (window.appState.isAuthenticated) {
-                window.appState.isAuthenticated = false;
-                updateAuthUI();
-                
-                // Collapse Form Panel
-                const panel = document.getElementById('panelFormInput');
-                if(!panel.classList.contains('hidden')) {
-                    toggleFormPanel(true);
-                }
-                renderAll();
-            } else {
-                openPasswordModal();
-            }
+            if (window.appState.isAuthenticated) window.logoutPin();
+            else openPasswordModal();
         }
 
         function updateAuthUI() {
@@ -712,8 +822,8 @@
 
         function setDefaultDates() {
             const today = new Date();
-            document.getElementById('tglBelanja').value = today.toISOString().split('T')[0];
-            document.getElementById('bulanPatungan').value = today.toISOString().slice(0,7);
+            document.getElementById('tglBelanja').value = today.toLocaleDateString('en-CA');
+            document.getElementById('bulanPatungan').value = today.toLocaleDateString('en-CA').slice(0,7);
         }
 
         function initYearFilter() {
@@ -880,6 +990,7 @@
             };
 
             await window.dbSimpanPengeluaran(data);
+            toast('Belanja tersimpan');
             
             // Reset Form
             document.getElementById('keteranganBelanja').value = '';
@@ -909,6 +1020,7 @@
             };
 
             await window.dbSimpanPatungan(data);
+            toast('Patungan tersimpan');
             document.getElementById('namaAnggota').value = '';
             document.getElementById('nominalPatungan').value = '';
         }
@@ -928,6 +1040,9 @@
 
         // --- Render Engine ---
         window.renderAll = function() {
+            const sel = document.getElementById('filterTahun');
+            [...window.appState.patungan.map(p => p.bulan), ...window.appState.pengeluaran.map(p => p.tanggal)]
+                .forEach(d => { const y = (d || '').slice(0,4); if (y && ![...sel.options].some(o => o.value === y)) sel.add(new Option(y, y)); });
             const bulanVal = document.getElementById('filterBulan').value;
             const tahunVal = document.getElementById('filterTahun').value;
 
@@ -986,7 +1101,8 @@
             renderTabelPatungan(filteredPatungan);
             renderTabelPengeluaran(filteredPengeluaran);
             renderSummaryBahan(filteredPengeluaran);
-            renderCharts(window.appState.patungan, window.appState.pengeluaran, tahunVal);
+            renderCharts(window.appState.patungan, window.appState.pengeluaran, tahunVal, filteredPengeluaran);
+            renderExtra(totalKas, totalPengeluaran, filteredPatungan, bulanVal, tahunVal);
         };
 
         function renderTabelPatungan(data) {
@@ -1017,7 +1133,7 @@
                     <td class="p-2.5 text-stone-600">${formatBulanYear(item.bulan)}</td>
                     <td class="p-2.5 font-extrabold text-emerald-700">${formatRupiah(item.nominal)}</td>
                     <td class="p-2.5 text-center">${badgeStatus}</td>
-                    <td class="p-2.5 text-center col-aksi">${deleteBtnHtml}</td>
+                    <td class="p-2.5 text-center col-aksi">${window.appState.isAuthenticated ? `<button onclick="ubahData('patungan','${item.id}')" class="text-xs font-bold underline p-2">Ubah</button>` : ''}${deleteBtnHtml}</td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -1054,7 +1170,7 @@
                     <td class="p-2.5 font-medium text-stone-700 whitespace-nowrap">${item.tanggal}<br><span class="text-[10px] text-stone-400 font-normal">${item.keterangan || ''}</span></td>
                     <td class="p-2.5">${rincianHtml}</td>
                     <td class="p-2.5 font-extrabold text-rose-700 whitespace-nowrap">${formatRupiah(item.totalPengeluaran)}</td>
-                    <td class="p-2.5 text-center col-aksi">${deleteBtnHtml}</td>
+                    <td class="p-2.5 text-center col-aksi">${item.punyaNota ? `<button onclick="lihatNota('${item.id}')" class="text-xs font-bold underline p-2">Nota</button>` : ''}${window.appState.isAuthenticated ? `<button onclick="ubahData('pengeluaran','${item.id}')" class="text-xs font-bold underline p-2">Ubah</button>` : ''}${deleteBtnHtml}</td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -1066,11 +1182,12 @@
             filteredPengeluaran.forEach(p => {
                 if(p.items && Array.isArray(p.items)) {
                     p.items.forEach(it => {
-                        if(!summaryMap[it.namaBahan]) {
-                            summaryMap[it.namaBahan] = { totalQty: 0, satuan: it.satuan, totalRp: 0 };
+                        const key = `${it.namaBahan} (${it.satuan})`;
+                        if(!summaryMap[key]) {
+                            summaryMap[key] = { totalQty: 0, satuan: it.satuan, totalRp: 0 };
                         }
-                        summaryMap[it.namaBahan].totalQty += parseFloat(it.qty) || 0;
-                        summaryMap[it.namaBahan].totalRp += parseFloat(it.total) || 0;
+                        summaryMap[key].totalQty += parseFloat(it.qty) || 0;
+                        summaryMap[key].totalRp += parseFloat(it.total) || 0;
                     });
                 }
             });
@@ -1123,7 +1240,7 @@
         };
 
         // --- Chart Renderers ---
-        function renderCharts(allPatungan, allPengeluaran, tahunStr) {
+        function renderCharts(allPatungan, allPengeluaran, tahunStr, periode) {
             const bulanLabels = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
             const kasData = new Array(12).fill(0);
             const pengeluaranData = new Array(12).fill(0);
@@ -1156,7 +1273,7 @@
 
             // Doughnut Chart
             const bahanPieMap = {};
-            allPengeluaran.forEach(p => {
+            periode.forEach(p => {
                 if(p.items) {
                     p.items.forEach(it => {
                         bahanPieMap[it.namaBahan] = (bahanPieMap[it.namaBahan] || 0) + (it.total || 0);
@@ -1188,6 +1305,41 @@
             });
         }
 
+        // --- Fitur baru ---
+        let laporan = '';
+        function renderExtra(kas, keluar, iuran, bulan, tahun) {
+            const S = window.appState;
+            const total = S.patungan.filter(p => p.status === 'Lunas').reduce((a,p) => a + (p.nominal || 0), 0)
+                - S.pengeluaran.reduce((a,p) => a + (p.totalPengeluaran || 0), 0);
+            document.getElementById('saldoTotal').textContent = formatRupiah(total);
+            const lunas = new Set(iuran.filter(p => p.status === 'Lunas').map(p => (p.nama || '').toLowerCase()));
+            const semua = new Map(S.patungan.map(p => [(p.nama || '').toLowerCase(), p.nama]));
+            const belum = [...semua].filter(([k]) => !lunas.has(k)).map(([,n]) => n);
+            const info = bulan === 'ALL' ? '' : (belum.length ? 'Belum bayar: ' + belum.join(', ') : (semua.size ? 'Semua anggota sudah bayar.' : ''));
+            document.getElementById('belumBayar').textContent = info;
+            laporan = [`*Laporan PatunganQu: ${document.getElementById('currentFilterLabel').textContent}*`,
+                `Kas masuk: ${formatRupiah(kas)}`, `Belanja: ${formatRupiah(keluar)}`,
+                `Saldo kas berjalan: ${formatRupiah(total)}`, info, location.protocol.startsWith('http') ? location.href.split('#')[0] : '']
+                .filter(Boolean).join('\n');
+        }
+        function bagikanWA() { window.open('https://wa.me/?text=' + encodeURIComponent(laporan), '_blank'); }
+
+        function showTab(t) {
+            const el = document.querySelector('main').children;
+            // urutan: filter, kartu, extra, grafik, belanja, patungan, kelola
+            const map = { ringkasan:[1,2,3], belanja:[4], patungan:[5], kelola:[6] };
+            [...el].forEach((x,i) => x.hidden = i > 0 && !map[t].includes(i));
+            document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+            scrollTo(0,0);
+        }
+        showTab('ringkasan');
+
+        function toast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg; t.hidden = false;
+            clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 2500);
+        }
+
         // --- Helpers ---
         function formatRupiah(num) {
             return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(num || 0);
@@ -1200,5 +1352,17 @@
             return `${months[parseInt(m)-1]} ${y}`;
         }
     </script>
+<script>
+    let promptPasang = null;
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptPasang = e; });
+    async function pasangAplikasi() {
+        if (!promptPasang) return alert('Jika belum terpasang: buka menu ⋮ di Chrome, lalu pilih "Instal aplikasi" atau "Tambahkan ke layar utama".');
+        promptPasang.prompt();
+        await promptPasang.userChoice;
+        promptPasang = null;
+    }
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+</script>
+<script type="module" src="fitur.js"></script>
 </body>
 </html>
