@@ -179,3 +179,36 @@ ${tulis}
     try { await navigator.clipboard.writeText(rules); window.toast('Aturan disalin'); }
     catch { prompt('Salin aturan ini:', rules); }
 };
+
+// Cari + halaman (10 data per halaman) untuk tabel belanja dan patungan
+const halaman = ['tabelPengeluaranBody', 'tabelPatunganBody'].map(id => {
+    const body = $(id), table = body.closest('table'), per = 10;
+    let hal = 1, kunci = '';
+    const cariEl = Object.assign(document.createElement('input'), { type: 'search', className: INP + ' mb-2' });
+    cariEl.placeholder = id === 'tabelPatunganBody' ? 'Cari nama atau bulan' : 'Cari bahan, toko, atau tanggal';
+    cariEl.setAttribute('aria-label', cariEl.placeholder);
+    const nav = document.createElement('div');
+    nav.className = 'flex items-center justify-between gap-2 mt-2 text-xs';
+    nav.innerHTML = `<button type="button" class="aksi">Sebelumnya</button><span></span><button type="button" class="aksi">Berikutnya</button>`;
+    table.parentElement.before(cariEl);
+    table.parentElement.after(nav);
+    const [prev, teks, next] = nav.children;
+    function atur() {
+        const q = cariEl.value.trim().toLowerCase(), periode = $('filterBulan')?.value + $('filterTahun').value;
+        if (periode + q !== kunci) { kunci = periode + q; hal = 1; }
+        const rows = [...body.rows], cocok = rows.filter(r => r.textContent.toLowerCase().includes(q));
+        const total = Math.max(1, Math.ceil(cocok.length / per));
+        hal = Math.min(hal, total);
+        rows.forEach(r => r.hidden = true);
+        cocok.slice((hal - 1) * per, hal * per).forEach(r => r.hidden = false);
+        teks.textContent = cocok.length ? `Hal ${hal}/${total} · ${cocok.length} data` : 'Tidak ditemukan';
+        prev.disabled = hal === 1; next.disabled = hal === total;
+        prev.style.opacity = prev.disabled ? .4 : 1; next.style.opacity = next.disabled ? .4 : 1;
+    }
+    prev.onclick = () => { hal--; atur(); };
+    next.onclick = () => { hal++; atur(); };
+    cariEl.oninput = atur;
+    new MutationObserver(atur).observe(body, { childList: true });
+    atur();
+    return atur;
+});

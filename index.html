@@ -71,6 +71,28 @@
         #authBtn{white-space:nowrap}
     }
 </style>
+<style>
+    @media(max-width:639px){
+        main{padding:10px!important} main>*{margin-top:10px!important}
+        main>*:first-child{margin-top:0!important;padding:12px!important;gap:8px!important}
+        #tabelPengeluaranBody tr,#tabelPatunganBody tr{display:grid;gap:2px 8px;align-items:center;padding:8px 10px;margin-bottom:6px}
+        #tabelPengeluaranBody td,#tabelPatunganBody td{padding:0!important;width:auto;min-width:0;text-align:left}
+        #tabelPatunganBody tr{grid-template-columns:1fr auto auto}
+        #tabelPatunganBody td:nth-child(1){grid-area:1/1}
+        #tabelPatunganBody td:nth-child(2){grid-area:2/1;font-size:12px}
+        #tabelPatunganBody td:nth-child(3){grid-area:1/2;text-align:right}
+        #tabelPatunganBody td:nth-child(4){grid-area:1/3/span 2/4}
+        #tabelPatunganBody td:nth-child(5){grid-area:3/1/4/-1;text-align:right}
+        #tabelPengeluaranBody tr{grid-template-columns:1fr auto}
+        #tabelPengeluaranBody td:nth-child(1){grid-area:1/1}
+        #tabelPengeluaranBody td:nth-child(2){grid-area:2/1/3/-1}
+        #tabelPengeluaranBody td:nth-child(3){grid-area:1/2;text-align:right}
+        #tabelPengeluaranBody td:nth-child(4){grid-area:3/1/4/-1;text-align:right}
+        #tabelPengeluaranBody td[colspan],#tabelPatunganBody td[colspan]{grid-area:auto/1/auto/-1}
+        #tabelPatunganBody td:nth-child(4) button{min-height:32px}
+        .col-aksi:not(:has(button)){display:none}
+    }
+</style>
 </head>
 <body class="bg-stone-100 text-stone-800 min-h-screen pb-12">
 
@@ -780,7 +802,12 @@
             err.classList.add('hidden');
             try {
                 const email = document.getElementById('inputAuthEmail').value.trim();
-                await window.loginPin(email, document.getElementById('inputAuthPassword').value);
+                const pass = document.getElementById('inputAuthPassword').value;
+                await window.loginPin(email, pass).catch(async x => {
+                    if (x.code !== 'auth/network-request-failed') throw x;
+                    await new Promise(r => setTimeout(r, 1500));
+                    await window.loginPin(email, pass);
+                });
                 try { localStorage.setItem('admin_email', email); } catch {}
                 closePasswordModal();
                 showTab('kelola');
@@ -788,7 +815,8 @@
                 toast('Akses kelola terbuka');
             } catch (x) {
                 err.textContent = x.code === 'auth/too-many-requests' ? 'Terlalu banyak percobaan, tunggu sebentar.'
-                    : x.code === 'auth/network-request-failed' ? 'Tidak ada koneksi internet.' : 'Email atau password salah.';
+                    : x.code === 'auth/network-request-failed' ? 'Server login Google tidak terjangkau. Matikan VPN, Private DNS, atau pemblokir iklan, lalu coba lagi.' : 'Email atau password salah.';
+                err.textContent += ` (${x.code || x.message})`;
                 err.classList.remove('hidden');
             }
         }
