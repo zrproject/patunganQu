@@ -818,6 +818,7 @@
                     : x.code === 'auth/network-request-failed' ? 'Server login Google tidak terjangkau. Matikan VPN, Private DNS, atau pemblokir iklan, lalu coba lagi.' : 'Email atau password salah.';
                 err.textContent += ` (${x.code || x.message})`;
                 err.classList.remove('hidden');
+                if (x.code === 'auth/network-request-failed' && window.tesServerLogin) err.textContent += ' ' + await window.tesServerLogin();
             }
         }
 

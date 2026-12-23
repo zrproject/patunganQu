@@ -212,3 +212,13 @@ const halaman = ['tabelPengeluaranBody', 'tabelPatunganBody'].map(id => {
     atur();
     return atur;
 });
+
+// Diagnosa login: cek apakah server login Google bisa dijangkau (tanpa mengirim password)
+window.tesServerLogin = async () => {
+    try {
+        const r = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + getApp().options.apiKey,
+            { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const j = await r.json().catch(() => ({}));
+        return `Tes server: terjangkau, HTTP ${r.status} ${j.error?.message || ''}`;
+    } catch (e) { return 'Tes server: diblokir sebelum sampai (' + e.message + ')'; }
+};
